@@ -32,7 +32,7 @@
 <ul class="points">
 <li><strong>Cuts the geometry itself.</strong> While the plane moves, a compute shader cuts every triangle on each frame: 0.05 to 0.27 ms on average for about one million triangles on the test machine.</li>
 <li><strong>Fills each solid part.</strong> When the plane stops, the section outlines are rebuilt on the CPU and each closed solid gets its own cap: under 65 ms on a 2-million-triangle, 1,414-part assembly.</li>
-<li><strong>Handles real models.</strong> CAD assemblies with hundreds of parts and medical scans. Surfaces with no thickness are cut as lines instead of being wrongly filled.</li>
+<li><strong>Handles real models.</strong> Multi-part assemblies with hundreds of pieces, and medical scans. Surfaces with no thickness are cut as lines instead of being wrongly filled.</li>
 <li><strong>Gives the same result every time.</strong> The cut is deterministic, so a problem you report can be reproduced.</li>
 </ul>
 
@@ -48,7 +48,7 @@
 <h2 class="in-panel">Early access</h2>
 <p>A small closed beta is planned before release. If you would like to try it on your own models, or simply hear when it is ready, write to:</p>
 <p class="mail"><a href="mailto:contact@tetrakis.dev?subject=Cross-Section%20early%20access">contact@tetrakis.dev</a></p>
-<p class="muted">It helps a lot to say what you would cut (CAD exports, scans, buildings, game assets) and what breaks the tools you have tried.</p>
+<p class="muted">It helps a lot to say what you would cut (buildings, products, scans, machines, game assets) and what breaks the tools you have tried.</p>
 </div>
 
 <p>Questions, ideas or a model that should be tested? The same address works, or reply to the work-in-progress thread on the Unity forum.</p>
