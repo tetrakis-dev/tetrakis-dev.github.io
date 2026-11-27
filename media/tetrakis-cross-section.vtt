@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.250 --> 00:00:02.500
+Real cross-sections. Computed live.
+
+00:00:02.900 --> 00:00:08.100
+1,414 parts · 2M triangles
+
+00:00:08.700 --> 00:00:12.700
+Updated every frame on the GPU
+
+00:00:13.300 --> 00:00:17.800
+Solid caps, part by part, when the plane stops
+
+00:00:18.400 --> 00:00:23.100
+Works on scans too
+
+00:00:23.300 --> 00:00:27.800
+Tetrakis Cross-Section — geometric cross-sections for Unity URP (work in progress) · tetrakis.dev

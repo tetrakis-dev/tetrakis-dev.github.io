@@ -130,3 +130,13 @@ footer.site {
   .solid { margin: 0 auto; max-width: 18rem; order: -1; }
   main { padding-top: 2rem; }
 }
+
+.tag { color: var(--steel); font-weight: 600; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 0.5rem; }
+.next { font-weight: 500; }
+figure.video { margin: 2rem 0 1rem; }
+figure.video video { width: 100%; height: auto; display: block; background: #0b1a33; border: 1px solid var(--rule); }
+figure.video figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; max-width: none; }
+ul.points { padding-left: 1.25rem; }
+ul.points li { margin-bottom: 0.6rem; }
+.muted { color: var(--muted); font-size: 0.95rem; }
+.panel h2.in-panel { margin: 0 0 0.5rem; font-size: 1.5rem; }

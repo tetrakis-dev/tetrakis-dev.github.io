@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cross-Section (work in progress) · Tetrakis</title>
+<meta name="description" content="Tetrakis Cross-Section: geometric cross-sections for Unity URP. The mesh is actually cut and every solid part gets a filled cap. Work in progress, early access by email.">
+<meta property="og:title" content="Tetrakis Cross-Section (work in progress)">
+<meta property="og:description" content="Real geometric cross-sections for Unity URP: the mesh is actually cut and every solid part gets a filled cap.">
+<meta property="og:image" content="https://tetrakis.dev/media/cross-section-poster.png">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a class="brand" href="/">Tetrakis</a><nav aria-label="Main"><a href="/">Home</a><a href="/cross-section.html" aria-current="page">Cross-Section</a><a href="/support.html">Support</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+<p class="tag">Work in progress · working title</p>
+<h1>Tetrakis Cross-Section</h1>
+<p class="lede">Real cross-sections for Unity URP. The mesh is actually cut, not hidden by a shader, and every solid part gets a filled cap.</p>
+
+<figure class="video">
+<video controls playsinline preload="metadata" poster="/media/cross-section-poster.png">
+<source src="/media/tetrakis-cross-section.mp4" type="video/mp4">
+<track kind="captions" src="/media/tetrakis-cross-section.vtt" srclang="en" label="English">
+</video>
+<figcaption>Captured in Unity 6.3 URP from the current prototype. Voron Trident by VoronDesign (GPL-3.0); skull scan from NIH 3D (public domain).</figcaption>
+</figure>
+
+<h2>What the prototype does today</h2>
+<ul class="points">
+<li><strong>Cuts the geometry itself.</strong> While the plane moves, a compute shader cuts every triangle on each frame: 0.05 to 0.27 ms on average for about one million triangles on the test machine.</li>
+<li><strong>Fills each solid part.</strong> When the plane stops, the section outlines are rebuilt on the CPU and each closed solid gets its own cap: under 65 ms on a 2-million-triangle, 1,414-part assembly.</li>
+<li><strong>Handles real models.</strong> CAD assemblies with hundreds of parts and medical scans. Surfaces with no thickness are cut as lines instead of being wrongly filled.</li>
+<li><strong>Gives the same result every time.</strong> The cut is deterministic, so a problem you report can be reproduced.</li>
+</ul>
+
+<h2>What comes next</h2>
+<ul class="points">
+<li>Keep your own materials and shaders: validated in an early test, not yet in the build shown above.</li>
+<li>Section box with handles, color or hatching per material on the cut faces.</li>
+<li>Clear reporting of damaged meshes: outline shown, part flagged, never a false fill.</li>
+</ul>
+<p>The first version targets Unity 6 LTS and URP. HDRP, the Built-in pipeline and profile export (DXF, SVG) are not planned for the first version.</p>
+
+<div class="panel">
+<h2 class="in-panel">Early access</h2>
+<p>A small closed beta is planned before release. If you would like to try it on your own models, or simply hear when it is ready, write to:</p>
+<p class="mail"><a href="mailto:contact@tetrakis.dev?subject=Cross-Section%20early%20access">contact@tetrakis.dev</a></p>
+<p class="muted">It helps a lot to say what you would cut (CAD exports, scans, buildings, game assets) and what breaks the tools you have tried.</p>
+</div>
+
+<p>Questions, ideas or a model that should be tested? The same address works, or reply to the work-in-progress thread on the Unity forum.</p>
+</main>
+<footer class="site"><p>Tetrakis builds tools for Unity developers. Contact: <a href="mailto:contact@tetrakis.dev">contact@tetrakis.dev</a></p></footer>
+</div>
+</body>
+</html>
