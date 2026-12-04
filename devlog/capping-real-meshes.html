@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filling a cross-section when the mesh isn't watertight · Tetrakis devlog</title>
+<meta name="description" content="Cutting a mesh with a plane is easy. Filling the cut on real data is not: duplicated triangles, solids that touch, small holes and surfaces that were never solids.">
+<meta property="og:title" content="Filling a cross-section when the mesh isn't watertight">
+<meta property="og:description" content="Duplicated triangles, solids that touch, small holes and surfaces that were never solids: what broke when capping plane cuts on real meshes.">
+<meta property="og:image" content="https://tetrakis.dev/media/devlog/skull-cut.jpg">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a class="brand" href="/">Tetrakis</a><nav aria-label="Main"><a href="/">Home</a><a href="/cross-section.html">Cross-Section</a><a href="/devlog/" aria-current="page">Devlog</a><a href="/support.html">Support</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+<article class="post">
+<p class="tag">Devlog 01 · December 2026</p>
+<h1>Filling a cross-section when the mesh isn't watertight</h1>
+
+<p class="lede">Cutting a mesh with a plane is the easy part. Every triangle that crosses the plane gives you one segment, and if the mesh is a clean closed solid those segments join up into closed loops. Triangulate the loops (holes included) and you have a cap.</p>
+
+<p>Then you load real data and almost nothing is a clean closed solid.</p>
+
+<p>I've been building a section tool for Unity URP and tested the prototype on a deliberately messy set: a 3D printer assembly exported from CAD (Voron Trident, ~2M triangles, 1,414 parts), another printer (Ender-3), a medical scan (a public-domain skull from NIH 3D) and a couple of CC0 game kits. This post is about what broke and what I'd do differently.</p>
+
+<figure class="shot">
+<img src="/media/devlog/trident-caps.jpg" alt="Close-up of a 3D printer assembly cut by a horizontal plane; the cut faces of each part are filled in orange." width="1280" height="720" loading="lazy">
+<figcaption>Voron Trident (VoronDesign, GPL-3.0) cut by a horizontal plane. Each solid part gets its own cap.</figcaption>
+</figure>
+
+<h2>The pipeline, briefly</h2>
+<ol class="steps">
+<li>Cut each triangle against the plane and collect the intersection segments.</li>
+<li>Weld segment endpoints that are within a tolerance (spatial hash).</li>
+<li>Chain the segments into loops.</li>
+<li>Close small gaps between loose ends.</li>
+<li>Triangulate the loops with LibTessDotNet, which handles concave shapes and holes.</li>
+</ol>
+<p>While the plane is moving, the cut itself runs in a compute shader and nothing gets filled. The fill (steps 2 to 5) runs on the CPU once the plane stops. On the Trident that took up to about 65 ms, which is fine for "fill when you let go".</p>
+<p>Steps 2 and 4 are where real meshes hurt.</p>
+
+<h2>1. Duplicated triangles</h2>
+<p>The Trident export contained 57,349 triangles that were exact duplicates of another one, and 12,885 "reversed twins": the same three vertices with the opposite winding. Each duplicate produces the same segment twice, so after welding you get vertices with four edges instead of two and the chaining has to guess.</p>
+<p>Reversed twins also z-fight as soon as you render with a two-sided shader, which is how I noticed them in the first place.</p>
+<p>Lesson: deduplicate triangles, both identical and reversed, before doing anything else. It's cheap and it removes a whole class of ambiguous loops.</p>
+
+<h2>2. Solids that touch each other</h2>
+<p>The Ender-3 failed in a way I didn't expect. A bearing is exported as one part, but it's really several solids touching each other: balls, inner ring, outer ring, cage. When the cut goes through it, segments from different solids end up within the weld tolerance of each other. Welding and gap closing then happily connect a ball to a ring, and the loops come out wrong.</p>
+<p>Processing the cut solid by solid instead of part by part fixed it completely: zero open loops on that model afterwards. The cost was time, since more solids means more separate triangulations (96 ms on the worst plane), so the next step is running them in parallel.</p>
+<p>The general rule I ended with: weld, chain, close gaps and fill per solid, never across solids. For meshes that don't tell you where the solids are, you have to find them yourself (connected components after welding, splitting at non-manifold edges).</p>
+
+<h2>3. Small holes and a fixed tolerance</h2>
+<p>The skull is a "repaired" scan, but it still has 15 small holes, between 0.05 and 0.3 units wide, all under 3% of the model size. My gap closing used one tolerance for the whole scene (1e-3 of the scene diagonal). It closed 3 of the 15.</p>
+<p>A single tolerance can't work when the same scene has a 2 m building next to a 5 mm screw. Big enough for the skull's holes means bridging things that shouldn't touch on the small parts. The tolerance has to be relative to each solid, and you need a check that a bridge never connects two different solids.</p>
+
+<figure class="shot narrow">
+<img src="/media/devlog/skull-cut.jpg" alt="A skull scan cut by a tilted plane; the cut faces are filled in orange." width="880" height="800" loading="lazy">
+<figcaption>Skull scan from NIH 3D (3DPX-000849, public domain). For now the plane stops where the cut misses the remaining holes; closing them with a per-solid tolerance is the next step.</figcaption>
+</figure>
+
+<h2>4. Things that were never solids</h2>
+<p>The CC0 dungeon kit was the humbling one. After deduplication, none of its 26 pieces was closed. Walls are often single surfaces, floors overlap their neighbours, and some geometry is repeated several times on top of itself. Other game kits I looked at were similar. That's normal for game art: nobody is supposed to look inside a wall.</p>
+<p>Filling those would mean inventing geometry. So the rule became: only fill what is actually a solid. Zero-thickness surfaces get cut and drawn as a line. Solids that are open and can't be closed within tolerance keep their visible outline and are reported, but they don't get a fake cap. I'd rather show an honest outline than a confident wrong fill.</p>
+<p>This is also the main difference from the shader-based approach (clip in the fragment shader, fill with stencil). It's fast and simple, but it assumes closed meshes, and on data like the above you get caps that leak or flicker. Doing the cut as real geometry costs more work but lets you decide per solid what's correct.</p>
+
+<h2>What's still open</h2>
+<ul class="points">
+<li>Kits made of overlapping single surfaces: is there a reasonable "approximate fill", or is a line always the right answer?</li>
+<li>Deduplication with a tolerance (near-identical triangles from CAD tessellation) without merging things that are genuinely separate.</li>
+<li>Picking the per-solid gap tolerance automatically. Right now it's a fraction of each solid's size, which works on my test set but is still a guess.</li>
+</ul>
+<p>If you've dealt with capping cuts on messy meshes I'd like to hear what worked for you: <a href="mailto:contact@tetrakis.dev?subject=Devlog%2001">contact@tetrakis.dev</a>.</p>
+
+<p class="muted">This work is going into <a href="/cross-section.html">Tetrakis Cross-Section</a>, a section tool for Unity URP (work in progress).</p>
+<p class="muted">AI disclosure: parts of the prototype code were written with an AI coding assistant (Claude Code). The approach, the test meshes and the numbers come from my own runs.</p>
+</article>
+</main>
+<footer class="site"><p>Tetrakis builds tools for Unity developers. Contact: <a href="mailto:contact@tetrakis.dev">contact@tetrakis.dev</a></p></footer>
+</div>
+</body>
+</html>
