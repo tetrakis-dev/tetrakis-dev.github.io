@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipping a rectangle light exactly at the horizon · Tetrakis devlog</title>
+<meta name="description" content="What the usual sphere approximation gets wrong when a rectangle light crosses the horizon, what exact clipping costs, and two bugs it had.">
+<meta property="og:title" content="Clipping a rectangle light exactly at the horizon">
+<meta property="og:description" content="What the usual sphere approximation gets wrong when a rectangle light crosses the horizon, what exact clipping costs, and two bugs it had.">
+<meta property="og:image" content="https://tetrakis.dev/media/devlog/devlog1-pair.png">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="wrap">
+<header class="site"><a class="brand" href="/">Tetrakis</a><nav aria-label="Main"><a href="/">Home</a><a href="/cross-section.html">Cross-Section</a><a href="/devlog/" aria-current="page">Devlog</a><a href="/support.html">Support</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+<article class="post">
+<p class="tag">Devlog 02 · December 2026</p>
+<h1>Clipping a rectangle light exactly at the horizon</h1>
+
+<p class="lede">First devlog on real-time area lights for Unity URP. Everything here was measured on my own test scenes (Quadro RTX 5000, D3D12, 1080p).</p>
+
+<h2>Why clipping matters</h2>
+<p>A rectangle light is a polygon. For each pixel, the diffuse and specular terms are an integral over the part of the polygon that sits above the surface's horizon, the tangent plane of that pixel. When the light crosses that plane, the polygon has to be clipped before integrating.</p>
+<p>The usual shortcut is a tabulated sphere approximation (Heitz and Hill, 2017): the clipped polygon is replaced by a spherical cap with the same vector form factor. My prototype used it, so I measured how far off it is.</p>
+
+<h2>What the approximation gets wrong</h2>
+<p>I compared it with the exact diffuse form factor on three reference scenes (384 x 216, Deferred). More than 10% of error showed up on 1.2% to 3.0% of the pixels depending on the scene, and not only in the grazing scene: floors under a light that crosses them, the bottom of spheres and the faces of a cube were all affected. Single pixels were off by far more, in both directions: down to 100% too dark in one scene and up to 473% too bright in another. On the 8-bit reference images, two of the three scenes went out of tolerance.</p>
+
+<figure class="shot">
+<img src="/media/devlog/devlog1-pair.png" alt="Two renders of the same dark room side by side. A small white rectangular light hangs high at the upper left. A large black rectangle, the back of a second light, cuts through the floor at the center right, and a cool glow lights the floor to its left. Warm light pools on the floor under the first light. The two renders look almost identical." width="3840" height="1080" loading="lazy">
+<figcaption>The same scene rendered with the approximation (left) and with exact clipping (right)</figcaption>
+</figure>
+
+<figure class="shot">
+<img src="/media/devlog/devlog1-diff.png" alt="Difference between the two renders, multiplied by 10. Everything is black except the floor, which glows blue, brightest at the two ends of the line where the floor cuts the large light, with a thin red strip along that line." width="1920" height="1080" loading="lazy">
+<figcaption>Difference between the two renders, multiplied by 10</figcaption>
+</figure>
+
+<p>These images are the grazing scene at 1080p: a tilted warm light, and a vertical blue one, seen from its black back, that the floor cuts through. The two renders look almost the same, which is why the second image shows the difference multiplied by 10: blue where exact clipping is brighter, red where the approximation is. These figures are measured differently from the ones above, on the 8-bit renders and over the lit pixels only: 11% of them differ by more than 10%, and at the two ends of the line where the floor cuts the panel the approximation is about 64% darker.</p>
+
+<h2>Clipping exactly</h2>
+<p>The pass now clips the polygon exactly at the horizon, in LTC space (after the inverse matrix), with the same code for diffuse (identity matrix) and for specular. On the three scenes the worst diffuse error left is 1.62%, with a mean absolute error of 0.005% to 0.013%.</p>
+<p>The cost is small: about 4% more than the approximation in median with four lights (0.505 to 0.513 ms on average), and about 6% more with a single light (+0.009 ms).</p>
+
+<figure class="shot narrow">
+<img src="/media/devlog/devlog1-zoom-left-approx.png" alt="A 3x crop of the floor at the left end of the line where it cuts the large light, rendered with the approximation. A blue-grey glow on the left fades into the dark brown floor at the lower right, and a black rectangle, the back of the light, fills the upper right." width="1440" height="810" loading="lazy">
+<figcaption>3x crop at the left end of the line where the floor cuts the panel, approximation</figcaption>
+</figure>
+
+<figure class="shot narrow">
+<img src="/media/devlog/devlog1-zoom-left-exact.png" alt="The same 3x crop rendered with exact clipping. The glow is a little brighter and wider than in the approximation crop and fades into the floor more gradually." width="1440" height="810" loading="lazy">
+<figcaption>The same crop with exact clipping</figcaption>
+</figure>
+
+<p>The same crop at the left end of that line, 3x, with the approximation and then with exact clipping. The difference is discreet and shows best when you flip between the two: the glow is a little brighter and wider with exact clipping.</p>
+
+<h2>Two bugs the exact version had</h2>
+<p>Both were found by tests written against an independent reference.</p>
+<p><strong>A light below the floor still lit it.</strong> The inverse LTC matrix can lift corners that are below the horizon back above it, so a light 1 cm under the floor lit up to 19,211 of 57,600 floor pixels in the specular term at a smoothness of 0.5, at a very low level but visible as a ghost reflection. The test is now done on the original corners, before the matrix: if all four are below the horizon, nothing is lit. After the fix, 0 lit pixels in 18 test cases.</p>
+<p><strong>The foot of a standing panel.</strong> When a surface point is almost in the plane of the light, the visible part of the light is a very thin sliver and the usual edge formula loses its direction and sign. The error could reach 0.3 on a form factor whose exact value is at most 0.5. The edge along the horizon is exactly sigma times theta over 2 pi, so it is now computed that way for those points only. A new test checks the 724 floor pixels within 2 mm of the panel against the exact form factor: the old code fails with a worst error of -98.1%, the fixed one passes with +0.11% (0.08% of it is 8-bit quantization of reflectivity in the G-buffer). The fix costs +0.007 to +0.009 ms with four lights.</p>
+
+<h2>What is still wrong</h2>
+<ul class="points">
+<li>The specular term is +27.7% at 60 degrees for a roughness of 0.5, because the LTC fit averages the Fresnel term over the whole lobe while the reference evaluates it per direction.</li>
+<li>In 8 of 400,000 random evaluations of an offline copy of the shader (very grazing views, roughness below 0.13, specular only), one ordinary edge of the stretched polygon loses precision: absolute error above 0.01 on the form factor, 0.135 at worst. Not fixed for the first version.</li>
+</ul>
+
+<h2>Next</h2>
+<p>The disc is done, and the next devlog covers what it costs. The tube is postponed: with four full-screen lights it ran at about five times the rectangle's cost, so it is not part of the first version.</p>
+
+<p class="muted">AI disclosure: parts of the code were written with an AI coding assistant (Claude Code). The approach, the test scenes and the numbers come from my own runs.</p>
+</article>
+</main>
+<footer class="site"><p>Tetrakis builds tools for Unity developers. Contact: <a href="mailto:contact@tetrakis.dev">contact@tetrakis.dev</a></p></footer>
+</div>
+</body>
+</html>
