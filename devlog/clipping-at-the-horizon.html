@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clipping a rectangle light exactly at the horizon · Tetrakis devlog</title>
 <meta name="description" content="What the usual sphere approximation gets wrong when a rectangle light crosses the horizon, what exact clipping costs, and two bugs it had.">
-<meta property="og:title" content="Clipping a rectangle light exactly at the horizon">
+<link rel="canonical" href="https://tetrakis.dev/devlog/clipping-at-the-horizon.html">
+<meta property="og:title" content="Clipping a rectangle light exactly at the horizon · Tetrakis devlog">
 <meta property="og:description" content="What the usual sphere approximation gets wrong when a rectangle light crosses the horizon, what exact clipping costs, and two bugs it had.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tetrakis.dev/devlog/clipping-at-the-horizon.html">
 <meta property="og:image" content="https://tetrakis.dev/media/devlog/devlog1-pair.png">
-<meta property="og:type" content="article">
-<link rel="stylesheet" href="/style.css">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <div class="wrap">
-<header class="site"><a class="brand" href="/">Tetrakis</a><nav aria-label="Main"><a href="/">Home</a><a href="/tools.html">Tools</a><a href="/atelier.html">Atelier</a><a href="/devlog/" aria-current="page">Devlog</a><a href="/support.html">Support</a><a href="/contact.html">Contact</a></nav></header>
+<header class="site"><a class="brand" href="../index.html">Tetrakis</a><nav aria-label="Main"><a href="../index.html">Home</a><a href="../tools.html">Tools</a><a href="../atelier.html">Atelier</a><a href="../devlog/index.html" aria-current="page">Devlog</a><a href="../support.html">Support</a><a href="../contact.html">Contact</a></nav></header>
 <main>
 <article class="post">
 <p class="tag">Devlog 02 · December 2026</p>
@@ -30,12 +32,12 @@
 <p>I compared it with the exact diffuse form factor on three reference scenes (384 x 216, Deferred). More than 10% of error showed up on 1.2% to 3.0% of the pixels depending on the scene, and not only in the grazing scene: floors under a light that crosses them, the bottom of spheres and the faces of a cube were all affected. Single pixels were off by far more, in both directions: down to 100% too dark in one scene and up to 473% too bright in another. On the 8-bit reference images, two of the three scenes went out of tolerance.</p>
 
 <figure class="shot">
-<img src="/media/devlog/devlog1-pair.png" alt="Two renders of the same dark room side by side. A small white rectangular light hangs high at the upper left. A large black rectangle, the back of a second light, cuts through the floor at the center right, and a cool glow lights the floor to its left. Warm light pools on the floor under the first light. The two renders look almost identical." width="3840" height="1080" loading="lazy">
+<img src="../media/devlog/devlog1-pair.png" alt="Two renders of the same dark room side by side. A small white rectangular light hangs high at the upper left. A large black rectangle, the back of a second light, cuts through the floor at the center right, and a cool glow lights the floor to its left. Warm light pools on the floor under the first light. The two renders look almost identical." width="3840" height="1080" loading="lazy">
 <figcaption>The same scene rendered with the approximation (left) and with exact clipping (right)</figcaption>
 </figure>
 
 <figure class="shot">
-<img src="/media/devlog/devlog1-diff.png" alt="Difference between the two renders, multiplied by 10. Everything is black except the floor, which glows blue, brightest at the two ends of the line where the floor cuts the large light, with a thin red strip along that line." width="1920" height="1080" loading="lazy">
+<img src="../media/devlog/devlog1-diff.png" alt="Difference between the two renders, multiplied by 10. Everything is black except the floor, which glows blue, brightest at the two ends of the line where the floor cuts the large light, with a thin red strip along that line." width="1920" height="1080" loading="lazy">
 <figcaption>Difference between the two renders, multiplied by 10</figcaption>
 </figure>
 
@@ -46,12 +48,12 @@
 <p>The cost is small: about 4% more than the approximation in median with four lights (0.505 to 0.513 ms on average), and about 6% more with a single light (+0.009 ms).</p>
 
 <figure class="shot narrow">
-<img src="/media/devlog/devlog1-zoom-left-approx.png" alt="A 3x crop of the floor at the left end of the line where it cuts the large light, rendered with the approximation. A blue-grey glow on the left fades into the dark brown floor at the lower right, and a black rectangle, the back of the light, fills the upper right." width="1440" height="810" loading="lazy">
+<img src="../media/devlog/devlog1-zoom-left-approx.png" alt="A 3x crop of the floor at the left end of the line where it cuts the large light, rendered with the approximation. A blue-grey glow on the left fades into the dark brown floor at the lower right, and a black rectangle, the back of the light, fills the upper right." width="1440" height="810" loading="lazy">
 <figcaption>3x crop at the left end of the line where the floor cuts the panel, approximation</figcaption>
 </figure>
 
 <figure class="shot narrow">
-<img src="/media/devlog/devlog1-zoom-left-exact.png" alt="The same 3x crop rendered with exact clipping. The glow is a little brighter and wider than in the approximation crop and fades into the floor more gradually." width="1440" height="810" loading="lazy">
+<img src="../media/devlog/devlog1-zoom-left-exact.png" alt="The same 3x crop rendered with exact clipping. The glow is a little brighter and wider than in the approximation crop and fades into the floor more gradually." width="1440" height="810" loading="lazy">
 <figcaption>The same crop with exact clipping</figcaption>
 </figure>
 

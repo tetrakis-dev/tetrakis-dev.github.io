@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow Workshop · Tetrakis</title>
+<meta name="description" content="Move a lamp until the shadow of floating fragments draws a picture on the wall. Ten puzzles, free, in the browser.">
+<link rel="canonical" href="https://tetrakis.dev/play/">
+<meta property="og:title" content="Shadow Workshop">
+<meta property="og:description" content="Move the lamp until the shadow draws a picture. Ten puzzles, free, in the browser.">
+<meta property="og:image" content="https://tetrakis.dev/play/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Schibsted Grotesk";src:url(schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{color-scheme:dark;--ink:#f3e8da;--soft:#c9b49f;--hot:#ee8450;--dark:#1c130d}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#120b07;color:var(--ink);font:500 1rem/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1.5rem;padding:.6rem 1rem;background:var(--dark)}
+header a{color:var(--soft);text-underline-offset:.2em}
+h1{font-size:1.2rem;font-weight:750;letter-spacing:-.02em;margin:0;margin-right:auto}
+#stage{position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#say{position:absolute;left:0;right:0;top:1rem;margin:0 auto;width:fit-content;max-width:calc(100% - 2rem);padding:.45rem .95rem;background:#1c130dcc;text-align:center;pointer-events:none}
+#won{position:absolute;left:0;right:0;top:1rem;margin:0 auto;width:fit-content;max-width:calc(100% - 2rem);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.6rem 1.2rem;background:var(--ink);color:var(--dark);padding:.7rem .7rem .7rem 1.2rem}
+#won[hidden]{display:none}#won strong{font-size:1.3rem;letter-spacing:-.02em}#won a{color:inherit}
+#won button{background:var(--dark);color:var(--ink)}
+button{min-height:44px;border:0;padding:.4rem 1.1rem;background:#3a281c;font-weight:650;cursor:pointer}button:hover{background:#543b2a}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;padding:.6rem 1rem;background:var(--dark)}
+#levels{display:flex;gap:4px;margin:0;padding:0;list-style:none}
+#levels button{min-width:36px;padding:0;background:#2c1e15;color:var(--soft)}
+#levels .done{background:#7a4a2c;color:#fff}#levels [aria-current]{background:var(--ink);color:var(--dark)}
+label{display:flex;align-items:center;gap:.7rem;flex:1 1 13rem;max-width:24rem}label[hidden]{display:none}
+input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);margin:0}
+#hint{margin-left:auto}
+@media(max-width:40rem){#levels{width:100%}#levels li{flex:1}#levels button{width:100%;min-width:0;min-height:38px}header p{display:none}}
+</style>
+</head>
+<body>
+<header><h1>Shadow Workshop</h1><a href="../index.html">Tetrakis</a></header>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="A dark room. Move the lamp with the arrow keys or by dragging."></canvas><p id="say" role="status">Loading the room…</p>
+<div id="won" hidden><strong id="what"></strong><span id="more"></span><button id="next">Next</button></div></div>
+<footer><ol id="levels" aria-label="Levels"></ol>
+<label id="fz" hidden>Distance<input id="z" type="range" min="4.4" max="6.4" step="0.005"></label>
+<label id="fr" hidden>Turn<input id="yaw" type="range" min="-90" max="90" step="0.25"></label>
+<button id="hint">Hint</button></footer>
+<script src="game.js" defer></script>
+</body>
+</html>
