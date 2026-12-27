@@ -40,6 +40,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .stage.side .grip, .stage.stacked .grip { display: none; }
 .stage.side .tag-right { right: auto; left: calc(50% + 8px); text-align: left; }
 .stage.stacked .tag-right { right: auto; left: 5px; top: calc(50% + 5px); text-align: left; }
+.promo { margin: 0 0 8px; font-size: 0.92rem; }
 .hint { color: var(--dim); font-size: 0.85rem; margin: 4px 0 8px; }
 
 /* cases */
