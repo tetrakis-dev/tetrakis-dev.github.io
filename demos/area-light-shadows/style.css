@@ -22,7 +22,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 
 /* image and curtain */
 /* the image shrinks on short screens so that title, image, sentence, error and cases fit at once */
-.stage { position: relative; width: min(100%, calc((100vh - 270px) * 16 / 9)); min-width: min(100%, 480px); margin: 0 auto; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden;
+.stage { position: relative; width: min(100%, calc((100vh - 320px) * 16 / 9)); min-width: min(100%, 480px); margin: 0 auto; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden;
   touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tag { position: absolute; top: 8px; max-width: 46%; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.72);
@@ -58,6 +58,9 @@ fieldset.seg legend { font-size: 0.85rem; color: var(--dim); padding: 0; margin-
 .seg span { display: inline-block; padding: 7px 10px; min-height: 40px; line-height: 26px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--panel); cursor: pointer; font-size: 0.92rem; }
 .seg input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+/* layout choice, right under the image, on one line */
+.layout-bar legend { float: left; margin: 0 10px 0 0; line-height: 40px; }
+.layout-bar .seg label { margin-bottom: 0; }
 .legend { flex-basis: 100%; font-size: 0.88rem; color: var(--dim); margin: 0; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 6px; }
 .sw-red { background: var(--red); }
