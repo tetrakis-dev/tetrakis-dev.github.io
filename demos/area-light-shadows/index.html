@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Area light shadows against a ray-traced reference</title>
+<meta name="description" content="Drag a curtain to compare four real-time shadow techniques for an area light with a ray-traced reference of the same scene, with the error measured live.">
+<meta property="og:title" content="Area light shadows against a ray-traced reference">
+<meta property="og:description" content="Four real-time shadow techniques for an area light, next to a ray-traced reference, with the error measured live.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tetrakis.dev/demos/area-light-shadows/">
+<link rel="canonical" href="https://tetrakis.dev/demos/area-light-shadows/">
+<meta property="og:image" content="https://tetrakis.dev/demos/area-light-shadows/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.webgpu.js",
+  "three/webgpu": "./vendor/three/build/three.webgpu.js",
+  "three/tsl": "./vendor/three/build/three.tsl.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+<header>
+  <h1>Area light shadows against a ray-traced reference</h1>
+  <p class="lede">Ray-traced reference on the left, real-time shadow technique on the right. Drag the curtain to compare them, or show them side by side.</p>
+</header>
+
+<p id="notice" class="notice" hidden></p>
+<div id="fatal" class="fatal" role="alert" hidden></div>
+<noscript><div class="fatal">This page needs JavaScript, and WebGPU or WebGL 2.</div></noscript>
+
+<div id="stage" class="stage" tabindex="0" role="slider" aria-label="Curtain between the reference and the technique"
+     aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50 %">
+  <canvas id="c" width="960" height="540"></canvas>
+  <span id="label-left" class="tag tag-left">Ray-traced reference</span>
+  <span id="label-right" class="tag tag-right">Technique</span>
+  <span id="grip" class="grip" aria-hidden="true"></span>
+</div>
+
+<section class="result" aria-live="polite">
+  <p id="case-text" class="case-text"></p>
+  <div class="numbers">
+    <p class="metric"><span class="metric-name">Mean error</span> <output id="mean">measuring…</output></p>
+    <p id="zone-line" class="zone" hidden></p>
+  </div>
+</section>
+
+<section class="tour" aria-label="Cases">
+  <div id="cases" class="cases"></div>
+</section>
+<p id="hint" class="hint">Drag across the image, or focus it and use the arrow keys, to move the curtain.</p>
+
+<section class="controls" aria-label="Comparison">
+  <fieldset class="seg" id="tech-set">
+    <legend>Technique</legend>
+    <label><input type="radio" name="tech" value="none"><span>No shadow</span></label>
+    <label><input type="radio" name="tech" value="hard"><span>Hard shadow</span></label>
+    <label><input type="radio" name="tech" value="pcf"><span>Fixed blur (PCF)</span></label>
+    <label><input type="radio" name="tech" value="pcss"><span>Variable penumbra (PCSS)</span></label>
+  </fieldset>
+  <fieldset class="seg" id="shape-set">
+    <legend>Light</legend>
+    <label><input type="radio" name="shape" value="rect"><span>Rectangle</span></label>
+    <label><input type="radio" name="shape" value="disk"><span>Disk</span></label>
+  </fieldset>
+  <fieldset class="seg">
+    <legend>Layout</legend>
+    <label><input type="radio" name="layout" value="curtain" checked><span>Curtain</span></label>
+    <label><input type="radio" name="layout" value="side"><span>Side by side</span></label>
+  </fieldset>
+  <fieldset class="seg">
+    <legend>Technique side</legend>
+    <label><input type="radio" name="view" value="0" checked><span>Image</span></label>
+    <label><input type="radio" name="view" value="1"><span>Error map</span></label>
+  </fieldset>
+  <p class="legend">Error map: <span class="sw sw-red" aria-hidden="true"></span>red, technique too bright;
+    <span class="sw sw-blue" aria-hidden="true"></span>blue, technique too dark.</p>
+  <p class="scope">These numbers hold for this scene and these settings only; they do not rank the techniques in general.</p>
+</section>
+
+
+<details id="advanced">
+  <summary>Advanced</summary>
+  <div class="adv">
+    <div class="sliders">
+      <label for="size">Size</label><input id="size" type="range" min="0.02" max="2" step="0.01"><output id="size-o"></output>
+      <label for="distance">Height</label><input id="distance" type="range" min="0.95" max="2.4" step="0.01"><output id="distance-o"></output>
+      <label for="exposure">Exposure</label><input id="exposure" type="range" min="0.25" max="8" step="0.05"><output id="exposure-o"></output>
+      <label for="roughness">Roughness</label><input id="roughness" type="range" min="0.05" max="1" step="0.01"><output id="roughness-o"></output>
+    </div>
+    <p class="small">Size is the width of the rectangle (its depth is half of it) or the diameter of the disk. Height is that of the light's centre above the floor. The light keeps the same power at every size. Exposure changes the display only, never the measurements. Roughness only matters with specular on.</p>
+    <p><label><input type="checkbox" id="specular" autocomplete="off"> Add specular reflection (the error of its LTC approximation is then shown separately)</label></p>
+    <p><label for="max">Reference samples per pixel</label>
+      <select id="max"><option>4096</option><option selected>16384</option><option>65536</option></select></p>
+
+    <h2>Measurements</h2>
+    <p id="worst">Worst pixel: measuring…</p>
+    <p class="small">In the four cases the worst pixel lies on the floor where it meets an object (the box, the sphere or the column): the shadow changes fastest at these contacts, and that is where each technique misses most.</p>
+    <p id="ltc-line" hidden></p>
+    <p class="small">The mean error is the sum of |technique − reference| over every surface pixel, divided by the sum of the reference; the light and the background are left out. The worst pixel is the largest |technique − reference|, as a share of the brightest reference pixel. Both are measured in linear radiance, without tone mapping. With few samples the noise of the reference inflates the error, so the page waits for 4096 samples per pixel before it shows a number, with one decimal.</p>
+
+    <h2>Method</h2>
+    <p class="small">Both sides of the curtain share the same scene, camera, material and light power. The reference sends a shadow ray to a random point of the light for every sample and averages them, image after image. The techniques light the scene with linearly transformed cosines (LTC), without shadow, then multiply by a visibility read from one shadow map: a 2048 × 2048 distance map seen from the light's centre. Hard shadow: one read. Fixed blur (PCF): 32 reads over a fixed radius of <span id="pcf-rad"></span> rad. Variable penumbra (PCSS): a search for blockers over 16 reads, then 32 reads over a radius set by the averaged blocker distance (Fernando 2005), capped at <span id="pcss-cap"></span> rad. The shadow settings are the same in every case.</p>
+    <p id="status" class="small mono">Starting…</p>
+    <p class="small"><a href="./sources.html">Sources</a> of each technique. <a href="./credits.html">Credits and licences</a>, also as files:
+      <a href="./vendor/three/LICENSE">three.js licence</a>, <a href="./vendor/three/examples/jsm/lights/LICENSE-ltc_code.txt">LTC tables licence</a>.</p>
+  </div>
+</details>
+</main>
+<footer>
+  <p>A separate web demo by Tetrakis: it is not a render of Tetrakis Area Lights for Unity. <a href="https://tetrakis.dev">tetrakis.dev</a></p>
+</footer>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
