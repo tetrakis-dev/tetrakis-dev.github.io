@@ -25,7 +25,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1.5rem;padding:.
 header a{color:var(--soft);text-underline-offset:.2em}
 h1{font-size:1.2rem;font-weight:750;letter-spacing:-.02em;margin:0;margin-right:auto}
 #stage{position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#view{outline:0}
 #say{position:absolute;left:0;right:0;top:1rem;margin:0 auto;width:fit-content;max-width:calc(100% - 2rem);padding:.45rem .95rem;background:#1c130dcc;text-align:center;pointer-events:none}
 #won{flex:1 1 20rem;justify-content:flex-end;display:flex;align-items:center;gap:1.1rem;min-width:0;min-height:50px}
 #won[hidden]{display:none}#told{display:flex;flex-direction:column;text-align:right}#what{font-size:1.1rem;letter-spacing:-.01em;line-height:1.2}#more{font-size:.95rem;line-height:1.25;color:var(--soft)}#more a{color:inherit}
@@ -41,7 +41,7 @@ input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--hot);margin:
 #hint{margin:3px 0 3px auto}#next{background:var(--ink);color:var(--dark);flex:none}#next:hover{background:#fff}
 @media(max-width:40rem){#levels{width:100%}#levels li{flex:1}#levels button{width:100%;min-height:38px}#levels svg{width:88%;height:24px}header{column-gap:.3rem}#won{width:100%;justify-content:space-between}#told{text-align:left}#what{font-size:1rem;line-height:1.1}#more{font-size:.8rem;line-height:1.2}}
 @media(max-height:30rem){header{padding:.2rem 1rem}footer{padding:.2rem 1rem}#say{top:.25rem}#what{font-size:1rem;line-height:1.1}#more{font-size:.8rem;line-height:1.2}}
-.clip{background:#000;grid-template-rows:none;place-items:center}.clip header,.clip footer,.clip #say{display:none}.clip canvas{cursor:none;outline:0}
+.clip{background:#000;grid-template-rows:none;place-items:center}.clip header,.clip footer,.clip #say{display:none}.clip canvas{cursor:none}
 .clip,.film canvas{cursor:none}.film canvas{pointer-events:none}
 #title,#cover{display:none;position:absolute;pointer-events:none}.film #title,.film #cover{display:block}#cover{inset:0;background:#000}
 #title{left:6%;right:6%;top:4cqh;text-align:center;font-weight:800;font-size:min(10cqw,8.5cqh);line-height:1.05;letter-spacing:-.02em;color:#2a1c14;text-wrap:balance}#title.light{color:#fbe9d2}#title small{display:block;margin-top:.3em;font-size:.55em;font-weight:600;line-height:1.3;letter-spacing:0}
