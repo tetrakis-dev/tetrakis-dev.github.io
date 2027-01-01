@@ -43,7 +43,7 @@ function showInfo() {
 	const size = `${ megabytes( FILES[ file ].bytes ) } MB`;
 	$( 'info' ).textContent = mode === 'compare'
 		? `Drag the divider. Measured on the full frame of this camera: ${ FILES[ file ].difference[ camera ] } mean difference out of 255.`
-		: ! state.lightmaps ? 'Without its lightmaps, only glowing objects and reflections remain: the page adds no light.'
+		: ! state.lightmaps ? 'All the light in this scene is baked. Without its lightmaps, only glowing objects and baked reflections remain.'
 			: ! state.touched ? HELP
 				: file === 'plugin' ? `${ size }. HDR lightmaps, and reflections that follow the camera.`
 					: `${ size }. Readable by any glTF viewer. The light is part of the colors, so it cannot be turned off.`;
