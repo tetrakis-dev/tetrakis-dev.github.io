@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"> <!-- To remove when the demo is announced. -->
+<title>Unity URP baked lightmaps in three.js</title>
+<meta name="description" content="A scene baked in Unity URP, exported to glTF with its lightmaps, and displayed in three.js.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unity URP baked lightmaps in three.js">
+<meta property="og:description" content="A scene baked in Unity URP, exported to glTF with its lightmaps, and displayed in three.js.">
+<meta property="og:url" content="https://tetrakis.dev/demos/unity-lightmaps/">
+<meta property="og:image" content="https://tetrakis.dev/demos/unity-lightmaps/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A room with a wooden floor, a desk and bookshelves, lit by baked lightmaps, rendered by three.js.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">
+{ "imports": { "three": "./three/three.module.min.js", "three/addons/": "./three/addons/" } }
+</script>
+</head>
+<body>
+<header>
+	<h1>Unity URP baked lightmaps in three.js</h1>
+	<p>This scene was baked in Unity URP, exported to glTF with its lightmaps, and is displayed here by three.js.</p>
+</header>
+
+<main>
+<section class="viewer" aria-label="Interactive demo">
+	<div id="stage">
+		<canvas id="view" tabindex="0" role="img" aria-label="3D view of a room. Drag or use the arrow keys to look around, plus and minus to move closer or away."></canvas>
+		<div id="compare" hidden>
+			<img id="unity" alt="The same view captured in Unity" draggable="false">
+			<span class="tag left">Unity capture</span>
+			<span class="tag right">three.js, live</span>
+			<input id="split" type="range" min="0" max="100" step="1" value="50" aria-label="Share of the Unity capture shown">
+			<div id="handle" aria-hidden="true"></div>
+		</div>
+		<div id="message">
+			<p id="message-text" role="status">Loading the scene…</p>
+			<progress id="progress" max="1" value="0" aria-label="Loading"></progress>
+			<button id="retry" hidden>Try again</button>
+		</div>
+	</div>
+
+	<div class="controls">
+		<div class="choices" role="group" aria-label="Lightmaps">
+			<button data-lightmaps="true" aria-pressed="true">With lightmaps</button>
+			<button data-lightmaps="false" aria-pressed="false">Without lightmaps</button>
+		</div>
+		<div class="choices" role="group" aria-label="Mode">
+			<button data-mode="explore" aria-pressed="true">Explore</button>
+			<button data-mode="compare" aria-pressed="false">Compare with Unity</button>
+		</div>
+		<div class="choices" role="group" aria-label="Camera">
+			<button data-camera="0" aria-pressed="true">Camera 1</button>
+			<button data-camera="1" aria-pressed="false">Camera 2</button>
+		</div>
+	</div>
+	<p id="info" aria-live="polite"></p>
+</section>
+
+<section>
+	<h2>Current limits</h2>
+	<ul>
+		<li><b>Work in progress:</b> the exporter is still in development.</li>
+		<li><b>three.js:</b> tested with versions 0.179.1 (used here) and 0.188.0 only.</li>
+		<li><b>Lightmaps:</b> Non-Directional only, with fully baked lights.</li>
+		<li><b>Not tested:</b> Safari, macOS, Linux, or a real phone.</li>
+	</ul>
+</section>
+
+<section>
+	<h2>Try it</h2>
+	<p>The three.js plugin is a single file under the <a href="plugin/LICENSE.txt">MIT license</a>: <a href="plugin/tetrakis-lightmap.js">tetrakis-lightmap.js</a>.</p>
+	<p>The Unity exporter is not public. To try it on your own scene, write to <a href="mailto:contact@tetrakis.dev">contact@tetrakis.dev</a>.</p>
+</section>
+
+<details>
+<summary>Measurements, second file type and all known limits</summary>
+
+<section>
+	<h2>Two kinds of files</h2>
+	<div class="choices" role="group" aria-label="Exported file shown above">
+		<button data-file="plugin" aria-pressed="true">three.js plugin</button>
+		<button data-file="universal" aria-pressed="false">Universal</button>
+	</div>
+	<dl>
+		<dt>three.js plugin</dt>
+		<dd>HDR lightmaps, and reflections that follow the camera. The page registers the plugin, a single file.</dd>
+		<dt>Universal</dt>
+		<dd>Light merged into the colors, for any glTF viewer. Reflections are frozen as seen head-on, and highlights brighter than white are clamped.</dd>
+	</dl>
+</section>
+
+<section>
+	<h2>Measured difference and file size</h2>
+	<p>Mean difference per color channel between Unity and three.js, on a scale of 0 to 255, for two cameras in each scene. These numbers describe these scenes and settings, not yours.</p>
+	<table>
+		<thead><tr><th scope="col">File</th><th scope="col">Camera 1</th><th scope="col">Camera 2</th><th scope="col">Size</th></tr></thead>
+		<tbody>
+			<tr class="scene"><th scope="rowgroup" colspan="4">Interior, the scene on this page<small>New “Universal 3D” project, probe blending on, ambient occlusion (SSAO) turned off in Unity.</small></th></tr>
+			<tr><th scope="row">three.js plugin</th><td>0.91</td><td>0.95</td><td>3.31 MB</td></tr>
+			<tr><th scope="row">Universal</th><td>3.13</td><td>2.19</td><td>1.69 MB</td></tr>
+		</tbody>
+		<tbody>
+			<tr class="scene"><th scope="rowgroup" colspan="4">Same interior, SSAO left on in Unity<small>The template’s default. SSAO is not exported, so the difference grows.</small></th></tr>
+			<tr><th scope="row">three.js plugin</th><td>2.52</td><td>2.80</td><td>3.31 MB</td></tr>
+			<tr><th scope="row">Universal</th><td>3.85</td><td>3.44</td><td>1.69 MB</td></tr>
+		</tbody>
+		<tbody>
+			<tr class="scene"><th scope="rowgroup" colspan="4">Same interior, test project<small>One reflection probe, no probe blending. Largest difference on one channel: 63 and 103 with the plugin, 108 and 121 in Universal.</small></th></tr>
+			<tr><th scope="row">three.js plugin</th><td>0.85</td><td>0.89</td><td>3.30 MB</td></tr>
+			<tr><th scope="row">Universal</th><td>5.75</td><td>3.66</td><td>1.72 MB</td></tr>
+		</tbody>
+		<tbody>
+			<tr class="scene"><th scope="rowgroup" colspan="4">Test room<small>Colored walls, simple objects, no reflections.</small></th></tr>
+			<tr><th scope="row">three.js plugin</th><td>0.10</td><td>0.09</td><td>0.39 MB</td></tr>
+			<tr><th scope="row">Universal</th><td>0.25</td><td>0.38</td><td>0.40 MB</td></tr>
+		</tbody>
+		<tbody>
+			<tr class="scene"><th scope="rowgroup" colspan="4">Outdoor<small>Sky light and sky reflections, no probe. In Universal, a moving object without lightmap is black: the difference reaches 255 there.</small></th></tr>
+			<tr><th scope="row">three.js plugin</th><td>0.08</td><td>0.08</td><td>0.39 MB</td></tr>
+			<tr><th scope="row">Universal</th><td>3.49</td><td>6.27</td><td>0.24 MB</td></tr>
+		</tbody>
+	</table>
+	<p class="quiet">Full frame at 1280 × 720, without tone mapping, post-processing or anti-aliasing. Unity 6000.3.31f1, URP 17.3.0, UnityGLTF 2.25.1, three.js 0.179.1, Chrome 159 on Windows 11. The live view on this page is anti-aliased, and your browser and graphics card may differ slightly.</p>
+</section>
+
+<section>
+	<h2>All known limits</h2>
+	<ul>
+		<li><b>Lights:</b> baked only. Mixed and realtime lights, shadowmask, light probes and Adaptive Probe Volumes are not exported.</li>
+		<li><b>Moving objects:</b> they have no lightmap, so the page must light them.</li>
+		<li><b>Lightmaps:</b> Non-Directional. Directional lightmaps lose the relief of normal maps in baked light.</li>
+		<li><b>Materials:</b> URP Lit, Simple Lit, Unlit and similar shaders. Shader Graph materials become still images. Detail maps, parallax and clear coat are ignored.</li>
+		<li><b>Transparency:</b> the browser blends in sRGB and Unity in linear, so glass looks slightly different.</li>
+		<li><b>Reflections:</b> up to two baked probes per object, plus the sky. Realtime probes are not exported.</li>
+		<li><b>Not exported:</b> sky background, fog, post-processing, SSAO, particles and terrain. LOD groups are not converted.</li>
+		<li><b>three.js:</b> only versions 0.179.1 (used here) and 0.188.0 are tested, with WebGL. No WebGPU.</li>
+		<li><b>Not tested:</b> macOS, Linux, Safari, or a real phone.</li>
+	</ul>
+</section>
+</details>
+</main>
+
+<footer><p>Plugin: <a href="plugin/LICENSE.txt">MIT license</a>. Demo scenes (GLB files) and images: © 2027 Tetrakis, all rights reserved. three.js and the code it contains: <a href="THIRD-PARTY-NOTICES.txt">third-party notices</a>. This page loads nothing from other sites and does not track visitors.</p></footer>
+
+<script>
+// Plain script, so that it also runs where the module below cannot.
+function showProblem( text ) {
+
+	document.getElementById( 'message' ).hidden = false;
+	document.getElementById( 'message-text' ).textContent = text;
+	document.getElementById( 'progress' ).hidden = true;
+
+}
+
+if ( location.protocol === 'file:' ) showProblem( 'Open this page through a web server, not as a file.' );
+else if ( ! ( window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports( 'importmap' ) ) ) showProblem( 'This browser is too old for the 3D view. Please update it.' );
+</script>
+<script type="module" src="demo.js" onerror="showProblem( 'The 3D view could not be loaded. Check your connection, then reload the page.' )"></script>
+<noscript><p>The 3D view needs JavaScript.</p></noscript>
+</body>
+</html>
