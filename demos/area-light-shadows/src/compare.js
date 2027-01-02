@@ -1,5 +1,6 @@
-// Comparison: display of the reference and the technique (or its error map), with a curtain or
-// side by side, and live error measurement.
+// Comparison: display of the reference, or of a second technique, on the left and of the technique
+// on the right, with a curtain or side by side, and live error measurement. The error map and the
+// measurements are always against the reference, whatever the left side shows.
 // Errors are measured on surface pixels only (light and background excluded), in linear radiance:
 //   mean error  = sum |T - R| / sum R          (share of the mean brightness)
 //   worst error = max |T - R| / max R          (largest pixel difference, share of the brightest pixel)
@@ -17,7 +18,7 @@ export class Compare {
     this.renderer = renderer;
     this.exposure = uniform(2.0);
     this.split = uniform(0.5);          // curtain position, 0..1 of the width
-    this.view = uniform(0, 'int');      // 0 technique image, 1 error map
+    this.view = uniform(0, 'int');      // 0 images, 1 error map on every technique side
     this.errGain = uniform(8.0);        // error map: |T-R| * exposure * gain
     this.width = uniform(960);
     this.height = uniform(540);
@@ -34,18 +35,24 @@ export class Compare {
     const second = select(this.layout.equal(1), sc.x.greaterThanEqual(w), sc.y.greaterThanEqual(h));
     const refNode = textureLoad(new THREE.Texture(), src);
     const techNode = textureLoad(new THREE.Texture(), src);
-    this.refNode = refNode; this.techNode = techNode;
+    const leftNode = textureLoad(new THREE.Texture(), src);
+    this.refNode = refNode; this.techNode = techNode; this.leftNode = leftNode;
+    this.leftTech = uniform(0, 'int');  // 1: leftNode holds a technique; 0: the left is the reference
     const mat = new THREE.NodeMaterial();
     mat.fragmentNode = Fn(() => {
-      const r = refNode.r.div(max(refNode.a, 1));
-      const t = techNode.r;
-      const x = screenCoordinate.x.div(this.width);
-      const left = vec3(r).mul(this.exposure);
-      const d = t.sub(r).mul(this.exposure).mul(this.errGain);
-      // diverging map: red = technique too bright, blue = too dark
-      const err = select(d.greaterThan(0), vec3(1, 0.25, 0.15).mul(d), vec3(0.2, 0.45, 1).mul(d.negate()));
-      const right = select(this.view.equal(1), err, vec3(t).mul(this.exposure));
-      const c = select(this.layout.equal(0), select(x.lessThan(this.split), left, right), select(second, right, left)).toVar();
+      const ref = refNode.toVar();
+      const r = ref.r.div(max(ref.a, 1)).toVar();
+      const t = techNode.r.toVar();
+      const l = leftNode.r.toVar();
+      const x = screenCoordinate.x.div(this.width).toVar();
+      // what this pixel shows: the right technique, the left one, or the reference
+      const onRight = select(this.layout.equal(0), x.greaterThanEqual(this.split), second).toVar();
+      const isTech = onRight.or(this.leftTech.equal(1)).toVar();
+      const v = select(onRight, t, select(isTech, l, r)).toVar();
+      // error map: red = technique too bright, blue = too dark
+      const d = v.sub(r).mul(this.exposure).mul(this.errGain).toVar();
+      const err = vec3(1, 0.25, 0.15).mul(max(d, 0)).add(vec3(0.2, 0.45, 1).mul(max(d.negate(), 0))).toVar();
+      const c = select(isTech.and(this.view.equal(1)), err, vec3(v).mul(this.exposure)).toVar();
       If(this.layout.equal(0), () => {
         // curtain line
         If(abs(screenCoordinate.x.sub(this.split.mul(this.width))).lessThan(1.0), () => { c.assign(vec3(1, 0.85, 0.2)); });
@@ -97,7 +104,12 @@ export class Compare {
     this.redQuad = new THREE.QuadMesh(redMat);
   }
 
-  render(refRT, techRT) {
+  // leftRT: target for the left technique; leftTech: show it, else the reference is on the left.
+  // The three targets must always be different: three.js merges for good two texture nodes that
+  // hold the same texture when the shader is compiled.
+  render(refRT, techRT, leftRT, leftTech = false) {
+    this.leftTech.value = leftTech ? 1 : 0;
+    this.leftNode.value = leftRT.texture;
     this.refNode.value = refRT.texture;
     this.techNode.value = techRT.texture;
     this.width.value = refRT.width;

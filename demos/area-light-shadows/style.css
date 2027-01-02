@@ -62,6 +62,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .errors.with-zone .zone-col { display: table-cell; }
 .errors .current th, .errors .current .val { font-weight: 700; }
 .errors .current .bar span { background: var(--accent); }
+.errors .left th, .errors .left .val { font-weight: 700; }
+.errors .left .bar span { background: var(--text); }
+.errors small { color: var(--dim); font-weight: 400; }
 .errors-box .small { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 
 /* segmented controls */
@@ -73,8 +76,10 @@ fieldset.seg legend { font-size: 0.85rem; color: var(--dim); padding: 0; margin-
 .seg span { display: inline-block; padding: 7px 10px; min-height: 40px; line-height: 26px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--panel); cursor: pointer; font-size: 0.92rem; }
 .seg input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-/* layout choice, right under the image, on one line */
-.layout-bar legend { float: left; margin: 0 10px 0 0; line-height: 40px; }
+/* choices right under the image: one line for each side, then the layout and the view */
+.layout-bar { gap: 4px 24px; }
+.layout-bar #left-set, .layout-bar #tech-set { flex-basis: 100%; }
+.layout-bar legend { float: left; min-width: 5em; margin: 0 6px 0 0; line-height: 40px; }
 .layout-bar .seg label { margin-bottom: 0; }
 .legend { flex-basis: 100%; font-size: 0.88rem; color: var(--dim); margin: 0; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 6px; }
@@ -100,12 +105,15 @@ summary { cursor: pointer; padding: 10px 0; font-weight: 600; }
 .sliders input { width: 100%; }
 .sliders output { font-variant-numeric: tabular-nums; }
 .small { font-size: 0.88rem; color: var(--dim); }
+ul.small { margin: 4px 0; padding-left: 1.3em; }
 .mono { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 select { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
 footer { color: var(--dim); font-size: 0.88rem; padding-bottom: 24px; }
 
 @media (max-width: 560px) {
   body { font-size: 15px; }
+  .layout-bar legend { float: none; line-height: 1.5; }
+  .layout-bar .seg label { margin-bottom: 4px; }
   h1 { font-size: 1.2rem; }
   .cases { grid-template-columns: repeat(2, 1fr); }
   .errors { font-size: 0.82rem; }

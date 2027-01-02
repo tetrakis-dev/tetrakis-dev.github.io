@@ -78,6 +78,7 @@ export class Techniques {
 
     // ---- technique pass (radiance in r, surface id in a)
     this.rt = ref.makeTarget(ref.width, ref.height);
+    this.leftRT = ref.makeTarget(ref.width, ref.height);   // technique shown on the left, if any
     const mat = new THREE.NodeMaterial();
     mat.fragmentNode = this.#node();
     this.quad = new THREE.QuadMesh(mat);
@@ -208,17 +209,17 @@ export class Techniques {
   }
 
   // mode: 'none' | 'hard' | 'pcf' | 'pcss'
-  render(mode) {
+  render(mode, target = this.rt) {
     this.mode.value = TECHNIQUES.indexOf(mode);
-    this.renderer.setRenderTarget(this.rt);
+    this.renderer.setRenderTarget(target);
     this.quad.render(this.renderer);
     this.renderer.setRenderTarget(null);
   }
 
-  setSize(w, h) { this.rt.setSize(w, h); }
+  setSize(w, h) { this.rt.setSize(w, h); this.leftRT.setSize(w, h); }
 
   dispose() {
-    this.smRT.dispose(); this.rt.dispose();
+    this.smRT.dispose(); this.rt.dispose(); this.leftRT.dispose();
     this.smQuad.material.dispose(); this.quad.material.dispose();
   }
 

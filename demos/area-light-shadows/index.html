@@ -29,14 +29,14 @@
 <main>
 <header>
   <h1>Area light shadows against a ray-traced reference</h1>
-  <p class="lede">Ray-traced reference on the left, real-time shadow technique on the right. Drag the curtain to compare them, or show them side by side.</p>
+  <p class="lede">Ray-traced reference on the left, real-time shadow technique on the right. Drag the curtain to compare them, show them side by side, or put a second technique on the left.</p>
 </header>
 
 <p id="notice" class="notice" hidden></p>
 <div id="fatal" class="fatal" role="alert" hidden></div>
 <noscript><div class="fatal">This page needs JavaScript, and WebGPU or WebGL 2.</div></noscript>
 
-<div id="stage" class="stage" tabindex="0" role="slider" aria-label="Curtain between the reference and the technique"
+<div id="stage" class="stage" tabindex="0" role="slider" aria-label="Curtain between the two sides"
      aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="50 %">
   <canvas id="c" width="960" height="540"></canvas>
   <span id="label-left" class="tag tag-left">Ray-traced reference</span>
@@ -44,18 +44,42 @@
   <span id="grip" class="grip" aria-hidden="true"></span>
 </div>
 
-<section class="controls layout-bar" aria-label="Layout">
+<section class="controls layout-bar" aria-label="Comparison">
+  <fieldset class="seg" id="left-set">
+    <legend>Left side</legend>
+    <label><input type="radio" name="left" value="ref" checked><span>Ray-traced reference</span></label>
+    <label><input type="radio" name="left" value="none"><span>No shadow</span></label>
+    <label><input type="radio" name="left" value="hard"><span>Hard shadow</span></label>
+    <label><input type="radio" name="left" value="pcf"><span>Fixed blur (PCF)</span></label>
+    <label><input type="radio" name="left" value="pcss"><span>Variable penumbra (PCSS)</span></label>
+  </fieldset>
+  <fieldset class="seg" id="tech-set">
+    <legend>Right side</legend>
+    <label><input type="radio" name="tech" value="none"><span>No shadow</span></label>
+    <label><input type="radio" name="tech" value="hard"><span>Hard shadow</span></label>
+    <label><input type="radio" name="tech" value="pcf"><span>Fixed blur (PCF)</span></label>
+    <label><input type="radio" name="tech" value="pcss"><span>Variable penumbra (PCSS)</span></label>
+  </fieldset>
   <fieldset class="seg">
     <legend>Layout</legend>
     <label><input type="radio" name="layout" value="curtain" checked><span>Curtain</span></label>
     <label><input type="radio" name="layout" value="side"><span>Side by side</span></label>
   </fieldset>
+  <fieldset class="seg">
+    <legend>Show techniques as</legend>
+    <label><input type="radio" name="view" value="0" checked><span>Image</span></label>
+    <label><input type="radio" name="view" value="1"><span>Error map</span></label>
+  </fieldset>
+  <p id="legend" class="legend" hidden>Error against the ray-traced reference: <span class="sw sw-red" aria-hidden="true"></span>red, too bright;
+    <span class="sw sw-blue" aria-hidden="true"></span>blue, too dark; black, exact.</p>
 </section>
+<p id="hint" class="hint">Drag across the image, or focus it and use the arrow keys, to move the curtain.</p>
 
 <section class="result" aria-live="polite">
   <p id="case-text" class="case-text"></p>
   <div class="numbers">
-    <p class="metric"><span class="metric-name">Mean error</span> <output id="mean">measuring…</output></p>
+    <p id="left-line" class="metric" hidden><span id="left-name" class="metric-name"></span> <output id="left-mean"></output></p>
+    <p class="metric"><span id="mean-name" class="metric-name">Mean error</span> <output id="mean">measuring…</output></p>
     <p id="zone-line" class="zone" hidden></p>
   </div>
 </section>
@@ -71,29 +95,14 @@
   </table>
   <p id="errors-source" class="small"></p>
 </section>
-<p id="hint" class="hint">Drag across the image, or focus it and use the arrow keys, to move the curtain.</p>
 <p class="promo">Working in Unity? See <a href="https://tetrakis.dev/area-lights.html">Tetrakis Area Lights for Unity</a> (this page is a separate web demo, not a render of it).</p>
 
-<section class="controls" aria-label="Comparison">
-  <fieldset class="seg" id="tech-set">
-    <legend>Technique</legend>
-    <label><input type="radio" name="tech" value="none"><span>No shadow</span></label>
-    <label><input type="radio" name="tech" value="hard"><span>Hard shadow</span></label>
-    <label><input type="radio" name="tech" value="pcf"><span>Fixed blur (PCF)</span></label>
-    <label><input type="radio" name="tech" value="pcss"><span>Variable penumbra (PCSS)</span></label>
-  </fieldset>
+<section class="controls" aria-label="Light">
   <fieldset class="seg" id="shape-set">
     <legend>Light</legend>
     <label><input type="radio" name="shape" value="rect"><span>Rectangle</span></label>
     <label><input type="radio" name="shape" value="disk"><span>Disk</span></label>
   </fieldset>
-  <fieldset class="seg">
-    <legend>Technique side</legend>
-    <label><input type="radio" name="view" value="0" checked><span>Image</span></label>
-    <label><input type="radio" name="view" value="1"><span>Error map</span></label>
-  </fieldset>
-  <p class="legend">Error map: <span class="sw sw-red" aria-hidden="true"></span>red, technique too bright;
-    <span class="sw sw-blue" aria-hidden="true"></span>blue, technique too dark.</p>
   <p class="scope">These numbers hold for this scene and these settings only; they do not rank the techniques in general.</p>
 </section>
 
@@ -114,12 +123,16 @@
 
     <h2>Measurements</h2>
     <p id="worst">Worst pixel: measuring…</p>
-    <p class="small">In the four cases the worst pixel lies on the floor where it meets an object (the box, the sphere or the column): the shadow changes fastest at these contacts, and that is where each technique misses most.</p>
     <p id="ltc-line" hidden></p>
-    <p class="small">The mean error is the sum of |technique − reference| over every surface pixel, divided by the sum of the reference; the light and the background are left out. The worst pixel is the largest |technique − reference|, as a share of the brightest reference pixel. Both are measured in linear radiance, without tone mapping. With few samples the noise of the reference inflates the error, so the page waits for 4096 samples per pixel before it shows a number measured on your device, with one decimal. Until then, the four cases show errors computed in advance with the same code at 65536 samples per pixel; they are replaced as soon as yours are ready.</p>
+    <p class="small">Mean error: total |technique − reference| over the surfaces, as a share of the total light in the reference. Worst pixel: the largest difference, usually where an object touches the floor. Live numbers appear from 4096 samples per pixel; until then, the four cases show errors computed in advance.</p>
 
     <h2>Method</h2>
-    <p class="small">Both sides of the curtain share the same scene, camera, material and light power. The reference sends a shadow ray to a random point of the light for every sample and averages them, image after image. The techniques light the scene with linearly transformed cosines (LTC), without shadow, then multiply by a visibility read from one shadow map: a 2048 × 2048 distance map seen from the light's centre. Hard shadow: one read. Fixed blur (PCF): 32 reads over a fixed radius of <span id="pcf-rad"></span> rad. Variable penumbra (PCSS): a search for blockers over 16 reads, then 32 reads over a radius set by the averaged blocker distance (Fernando 2005), capped at <span id="pcss-cap"></span> rad. The shadow settings are the same in every case.</p>
+    <p class="small">The reference averages shadow rays sent to random points of the light. The techniques compute the light without shadow (LTC), then darken it with one 2048 × 2048 shadow map seen from the light's centre, with the same settings in every case:</p>
+    <ul class="small">
+      <li>Hard shadow: 1 read.</li>
+      <li>Fixed blur (PCF): 32 reads over a fixed radius of <span id="pcf-rad"></span> rad.</li>
+      <li>Variable penumbra (PCSS): 16 reads to find what blocks the light, then 32 over a radius that follows its distance, up to <span id="pcss-cap"></span> rad.</li>
+    </ul>
     <p id="status" class="small mono">Starting…</p>
     <p class="small"><a href="./sources.html">Sources</a> of each technique. <a href="./credits.html">Credits and licences</a>, also as files:
       <a href="./vendor/three/LICENSE">three.js licence</a>, <a href="./vendor/three/examples/jsm/lights/LICENSE-ltc_code.txt">LTC tables licence</a>.</p>

@@ -68,7 +68,7 @@ async function main() {
   $('pcss-cap').textContent = SHADOW.pcssMaxAngle;
 
   // ------------------------------------------------------------------ state
-  const st = { caseKey: null, light: null, tech: 'pcf', split: 0.5, exposure: 2, view: 0, side: false };
+  const st = { caseKey: null, light: null, left: 'ref', tech: 'pcf', split: 0.5, exposure: 2, view: 0, side: false };
   let gen = 0;                    // bumped whenever the measured quantity changes
   let smDirty = true, techDirty = true, displayDirty = true;
   let zone = null;                // { gen } while the column zone mask matches the light
@@ -90,6 +90,19 @@ async function main() {
     st.tech = t;
     techDirty = displayDirty = true;      // every technique is measured, so the numbers stay valid
   }
+  // The two sides never show the same technique: taking the other side's swaps them, or, when
+  // the left was the reference, moves the right to another one.
+  const versus = () => st.left !== 'ref';
+  function chooseLeft(t) {
+    const before = st.left;
+    st.left = t;
+    setTech(t !== st.tech ? st.tech : before !== 'ref' ? before : t === 'pcss' ? 'pcf' : 'pcss');
+  }
+  function chooseRight(t) {
+    if (t === st.left) st.left = st.tech;
+    setTech(t);
+  }
+  const leftName = () => (versus() ? TECH_LABEL[st.left] : 'Ray-traced reference');
 
   // ------------------------------------------------------------------ UI sync
   const fmt2 = (x) => x.toFixed(2);
@@ -97,6 +110,7 @@ async function main() {
     for (const k of ['size', 'distance', 'roughness']) { $(k).value = st.light[k]; $(k + '-o').textContent = fmt2(st.light[k]) + (k === 'roughness' ? '' : ' m'); }
     $('exposure').value = st.exposure; $('exposure-o').textContent = fmt2(st.exposure);
     document.querySelector(`input[name=tech][value=${st.tech}]`).checked = true;
+    document.querySelector(`input[name=left][value=${st.left}]`).checked = true;
     document.querySelector(`input[name=shape][value=${st.light.shape}]`).checked = true;
     document.querySelector(`input[name=view][value="${st.view}"]`).checked = true;
     document.querySelector(`input[name=layout][value=${st.side ? 'side' : 'curtain'}]`).checked = true;
@@ -104,10 +118,13 @@ async function main() {
     const c = currentCase();
     $('case-text').textContent = c ? c.text : 'Your own settings: pick a case above to go back to a measured situation.';
     $('label-right').textContent = (st.view === 1 ? 'Error map: ' : '') + TECH_LABEL[st.tech];
-    if (st.side) stage.setAttribute('aria-label', `Ray-traced reference and ${$('label-right').textContent}, ${cmp.layout.value === 2 ? 'one above the other' : 'side by side'}`);
+    $('label-left').textContent = (st.view === 1 && versus() ? 'Error map: ' : '') + leftName();
+    if (st.side) stage.setAttribute('aria-label', `${$('label-left').textContent} and ${$('label-right').textContent}, ${cmp.layout.value === 2 ? 'one above the other' : 'side by side'}`);
+    else stage.setAttribute('aria-label', `Curtain between ${leftName()} and ${TECH_LABEL[st.tech]}`);
     setSplit(st.split);
     cmp.exposure.value = st.exposure;
     cmp.view.value = st.view;
+    $('legend').hidden = st.view !== 1;
     texts();
   }
   function setSplit(x) {
@@ -116,7 +133,7 @@ async function main() {
     $('grip').style.left = `${100 * st.split}%`;
     const pct = Math.round(100 * st.split);
     stage.setAttribute('aria-valuenow', String(pct));
-    stage.setAttribute('aria-valuetext', `${pct} %: reference on the left, ${TECH_LABEL[st.tech]} on the right`);
+    stage.setAttribute('aria-valuetext', `${pct} %: ${leftName()} on the left, ${TECH_LABEL[st.tech]} on the right`);
     displayDirty = true;
   }
 
@@ -130,7 +147,6 @@ async function main() {
     stage.classList.toggle('stacked', mode === 2);
     if (mode === 0) {
       stage.setAttribute('role', 'slider'); stage.tabIndex = 0;
-      stage.setAttribute('aria-label', 'Curtain between the reference and the technique');
     } else {
       stage.setAttribute('role', 'img'); stage.removeAttribute('tabindex');
     }
@@ -142,9 +158,10 @@ async function main() {
   function selectCase(c) {
     st.caseKey = c.key;
     st.light = { ...c.light };
-    st.split = c.split; st.exposure = c.exposure;
+    st.exposure = c.exposure;
     applyLight();
-    setTech(c.tech);
+    // two techniques being compared stay in place from one case to the next
+    if (!versus()) { st.split = c.split; setTech(c.tech); }
     syncUI();
     if (c.zone === 'column') buildZone();
     kick();
@@ -173,7 +190,8 @@ async function main() {
     b.addEventListener('click', () => selectCase(c));
     casesEl.appendChild(b);
   }
-  for (const r of document.querySelectorAll('input[name=tech]')) r.addEventListener('change', () => { setTech(r.value); syncUI(); kick(); });
+  for (const r of document.querySelectorAll('input[name=tech]')) r.addEventListener('change', () => { chooseRight(r.value); syncUI(); kick(); });
+  for (const r of document.querySelectorAll('input[name=left]')) r.addEventListener('change', () => { chooseLeft(r.value); syncUI(); kick(); });
   for (const r of document.querySelectorAll('input[name=view]')) r.addEventListener('change', () => { st.view = parseInt(r.value, 10); syncUI(); kick(); });
   for (const r of document.querySelectorAll('input[name=layout]')) r.addEventListener('change', () => { st.side = r.value === 'side'; applyLayout(); syncUI(); kick(); });
   for (const r of document.querySelectorAll('input[name=shape]')) {
@@ -225,10 +243,10 @@ async function main() {
   const rows = {};
   for (const t of TECHNIQUES) {
     const tr = document.createElement('tr');
-    tr.innerHTML = '<th scope="row"></th><td class="bar" aria-hidden="true"><span></span></td><td class="val"></td><td class="val zone-col"></td>';
-    tr.cells[0].textContent = TECH_LABEL[t];
+    tr.innerHTML = '<th scope="row"><span></span> <small></small></th><td class="bar" aria-hidden="true"><span></span></td><td class="val"></td><td class="val zone-col"></td>';
+    tr.querySelector('th span').textContent = TECH_LABEL[t];
     $('errors-body').appendChild(tr);
-    rows[t] = { tr, bar: tr.querySelector('span'), val: tr.cells[2], zone: tr.cells[3] };
+    rows[t] = { tr, side: tr.querySelector('small'), bar: tr.querySelector('.bar span'), val: tr.cells[2], zone: tr.cells[3] };
   }
   // Errors to show: measured here if possible, else those computed in advance for the case (they
   // hold without specular only), else null. { live, mean: { technique: share }, zone }
@@ -276,14 +294,14 @@ async function main() {
     if (lost) return;
     if (busy) { kick(); return; }            // one batch at a time on the GPU
     if (smDirty) { tech.renderShadowMap(); if (spec()) ltcOnly.renderShadowMap(); smDirty = false; }
-    if (techDirty) { tech.render(st.tech); if (spec()) ltcOnly.render('none'); techDirty = false; }
+    if (techDirty) { tech.render(st.tech); if (versus()) tech.render(st.left, tech.leftRT); if (spec()) ltcOnly.render('none'); techDirty = false; }
     const max = maxSpp();
     let stepped = false;
     if (ref.samples < max) { ref.step(Math.min(spf, max - ref.samples)); stepped = true; }
     if (spec() && refNoVis.samples < max) refNoVis.step(Math.min(spf, max - refNoVis.samples));
     if (stepped) timeBatch();
     if (displayDirty || ref.samples < shown || ref.samples >= shown * SHOW_GROWTH || (stepped && ref.samples >= max)) {
-      cmp.render(ref.target, tech.rt);
+      cmp.render(ref.target, tech.rt, tech.leftRT, versus());
       shown = ref.samples; images++; displayDirty = false;
     }
     measure(now);
@@ -338,15 +356,23 @@ async function main() {
     const r = result && result.gen === gen ? result : null;
     const max = maxSpp();
     const e = errors();
+    $('mean-name').textContent = versus() ? `Mean error, ${TECH_LABEL[st.tech]}` : 'Mean error';
+    $('left-line').hidden = !versus();
+    if (versus()) $('left-mean').textContent = e ? pct1(e.mean[st.left]) : 'measuring…';
+    if (versus()) $('left-name').textContent = `Mean error, ${TECH_LABEL[st.left]}`;
     $('mean').textContent = e ? pct1(e.mean[st.tech]) : `measuring… (${Math.min(ref.samples, MEASURE_FROM)} of ${MEASURE_FROM} samples)`;
     const zl = $('zone-line');
     zl.hidden = !zoneWanted();
-    if (zoneWanted()) zl.textContent = `In the column's shadow alone: mean error ${e?.zone ? pct1(e.zone[st.tech]) : 'measuring…'}`;
+    if (zoneWanted()) zl.textContent = versus()
+      ? `In the column's shadow alone: ${[st.left, st.tech].map((t) => `${TECH_LABEL[t]} ${e?.zone ? pct1(e.zone[t]) : 'measuring…'}`).join(', ')}`
+      : `In the column's shadow alone: mean error ${e?.zone ? pct1(e.zone[st.tech]) : 'measuring…'}`;
     const top = e ? Math.max(...TECHNIQUES.map((t) => e.mean[t])) : 1;
     for (const t of TECHNIQUES) {
       const w = rows[t];
       w.tr.classList.toggle('current', t === st.tech);
-      if (t === st.tech) w.tr.setAttribute('aria-current', 'true'); else w.tr.removeAttribute('aria-current');
+      w.tr.classList.toggle('left', t === st.left);
+      if (t === st.tech || t === st.left) w.tr.setAttribute('aria-current', 'true'); else w.tr.removeAttribute('aria-current');
+      w.side.textContent = !versus() ? '' : t === st.left ? 'left' : t === st.tech ? 'right' : '';
       w.bar.style.width = e ? `${(100 * e.mean[t]) / top}%` : '0';
       w.val.textContent = e ? pct1(e.mean[t]) : '…';
       w.zone.textContent = e?.zone ? pct1(e.zone[t]) : '…';
@@ -354,7 +380,7 @@ async function main() {
     $('errors').classList.toggle('with-zone', zoneWanted());
     $('errors-source').textContent = e?.live ? `Measured on this device, ${r.spp} samples per pixel.`
       : `${e ? `Computed in advance, ${TOUR_SAMPLES} samples per pixel. ` : ''}Measuring on this device: ${Math.min(ref.samples, MEASURE_FROM)} of ${MEASURE_FROM} samples.`;
-    $('worst').textContent = r ? `Worst pixel: ${(100 * r.m[st.tech].worst).toFixed(0)}\u00a0% of the brightest reference pixel.` : 'Worst pixel: measuring…';
+    $('worst').textContent = r ? `Worst pixel${versus() ? ` (${TECH_LABEL[st.tech]})` : ''}: ${(100 * r.m[st.tech].worst).toFixed(0)}\u00a0% of the brightest reference pixel.` : 'Worst pixel: measuring…';
     const ll = $('ltc-line');
     ll.hidden = !spec();
     if (spec()) ll.textContent = `Part of the mean error that does not come from shadows (LTC specular approximation, measured without shadows): ${r && r.l ? pct1(r.l.mean) : 'measuring…'}`;
