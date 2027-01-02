@@ -1,16 +1,19 @@
 import { createRenderer } from './renderer.js';
 import { Reference } from './reference.js';
-import { Techniques, SHADOW, TECH_LABEL } from './techniques.js';
+import { Techniques, TECHNIQUES, SHADOW, TECH_LABEL } from './techniques.js';
 import { Compare } from './compare.js';
 import { lightOverlap } from './scene.js';
-import { TOUR } from './tour.js';
+import { TOUR, TOUR_SAMPLES } from './tour.js';
 import { columnShadowZone } from './zone.js';
-import { createPacer, pace } from './pace.js';
+import { createPacer, pace, gpuDone } from './pace.js';
 
 const W = 960, H = 540;
 // The noise of the reference inflates the measured error while it accumulates: by up to 0.05 point
 // at 2048 samples in the large case of the tour, 0.04 at most from 4096 on. No number before.
 const MEASURE_FROM = 4096;
+// The image is shown again once the reference has this many times the samples of the last one shown:
+// what changes in between cannot be seen, and showing a canvas can cost far more than the samples.
+const SHOW_GROWTH = 1.25;
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 const stage = $('stage');
@@ -69,7 +72,7 @@ async function main() {
   let gen = 0;                    // bumped whenever the measured quantity changes
   let smDirty = true, techDirty = true, displayDirty = true;
   let zone = null;                // { gen } while the column zone mask matches the light
-  let result = null;              // last measure { m, z, l, spp, gen }
+  let result = null;              // last measure { m, z, l, spp, gen }, m and z by technique
   const spec = () => $('specular').checked;
   const maxSpp = () => parseInt($('max').value, 10);
   const currentCase = () => TOUR.find((t) => t.key === st.caseKey);
@@ -85,8 +88,7 @@ async function main() {
   }
   function setTech(t) {
     st.tech = t;
-    techDirty = displayDirty = true;
-    gen++; result = null;
+    techDirty = displayDirty = true;      // every technique is measured, so the numbers stay valid
   }
 
   // ------------------------------------------------------------------ UI sync
@@ -106,6 +108,7 @@ async function main() {
     setSplit(st.split);
     cmp.exposure.value = st.exposure;
     cmp.view.value = st.view;
+    texts();
   }
   function setSplit(x) {
     st.split = Math.min(1, Math.max(0, x));
@@ -218,14 +221,47 @@ async function main() {
     kick();
   });
 
+  // ------------------------------------------------------------------ errors of the four techniques
+  const rows = {};
+  for (const t of TECHNIQUES) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<th scope="row"></th><td class="bar" aria-hidden="true"><span></span></td><td class="val"></td><td class="val zone-col"></td>';
+    tr.cells[0].textContent = TECH_LABEL[t];
+    $('errors-body').appendChild(tr);
+    rows[t] = { tr, bar: tr.querySelector('span'), val: tr.cells[2], zone: tr.cells[3] };
+  }
+  // Errors to show: measured here if possible, else those computed in advance for the case (they
+  // hold without specular only), else null. { live, mean: { technique: share }, zone }
+  function errors() {
+    if (result && result.gen === gen) {
+      const pick = (o) => o && Object.fromEntries(TECHNIQUES.map((t) => [t, o[t].mean]));
+      return { live: true, mean: pick(result.m), zone: pick(result.z) ?? (spec() ? null : currentCase()?.zoneErrors) };
+    }
+    const c = currentCase();
+    return c && !spec() ? { live: false, mean: c.errors, zone: c.zoneErrors } : null;
+  }
+
   // ------------------------------------------------------------------ render on demand
-  let scheduled = false, lastT = 0, wasHidden = document.hidden;
+  let scheduled = false, wasHidden = document.hidden;
   const pacer = createPacer();
   let spf = pacer.spf;
   // a hidden tab gets no frames: the gap until it shows again says nothing about the machine
   document.addEventListener('visibilitychange', () => { if (document.hidden) wasHidden = true; });
-  let frames = 0, fpsT0 = performance.now(), fpsN = 0, fps = 0, measuring = false, lastMeasure = 0;
-  function kick() { if (!scheduled && !lost) { scheduled = true; requestAnimationFrame(frame); } }
+  let batches = 0, batchMs = 0, busy = false, shown = 0, images = 0, measuring = false, lastMeasure = 0;
+  // Next turn of the loop: the next frame, or LATE ms later when the browser holds that frame back,
+  // so that the samples go on meanwhile. A hidden tab waits for its frames and does not work.
+  const LATE = 40;
+  let raf = 0, timer = 0;
+  function kick() {
+    if (scheduled || lost) return;
+    scheduled = true;
+    raf = requestAnimationFrame(turn);
+    timer = setTimeout(() => { if (!document.hidden) turn(performance.now()); }, LATE);
+  }
+  function turn(now) {
+    cancelAnimationFrame(raf); clearTimeout(timer);
+    frame(now);
+  }
 
   function needsWork() {
     const max = maxSpp();
@@ -238,25 +274,35 @@ async function main() {
   function frame(now) {
     scheduled = false;
     if (lost) return;
-    frames++; fpsN++;
-    // samples per frame follow the machine (pace.js), also while a setting is dragged; the first
-    // frames (shader compilation), the first frame after a stop and the first after the tab was
-    // hidden have no meaningful frame time
-    spf = pace(pacer, now - lastT, !lastT || wasHidden || document.hidden || frames <= 2);
-    wasHidden = false;
-    lastT = now;
+    if (busy) { kick(); return; }            // one batch at a time on the GPU
     if (smDirty) { tech.renderShadowMap(); if (spec()) ltcOnly.renderShadowMap(); smDirty = false; }
     if (techDirty) { tech.render(st.tech); if (spec()) ltcOnly.render('none'); techDirty = false; }
     const max = maxSpp();
     let stepped = false;
     if (ref.samples < max) { ref.step(Math.min(spf, max - ref.samples)); stepped = true; }
     if (spec() && refNoVis.samples < max) refNoVis.step(Math.min(spf, max - refNoVis.samples));
-    if (stepped || displayDirty) { cmp.render(ref.target, tech.rt); displayDirty = false; }
+    if (stepped) timeBatch();
+    if (displayDirty || ref.samples < shown || ref.samples >= shown * SHOW_GROWTH || (stepped && ref.samples >= max)) {
+      cmp.render(ref.target, tech.rt);
+      shown = ref.samples; images++; displayDirty = false;
+    }
     measure(now);
-    if (now - fpsT0 > 500) { fps = (1000 * fpsN) / (now - fpsT0); fpsT0 = now; fpsN = 0; }
     if (needsWork()) kick();
-    else { lastT = 0; fpsN = 0; }
     texts();
+  }
+
+  // samples per batch follow the machine (pace.js); the first batches (shader compilation) and
+  // those during which the tab was hidden have no meaningful time
+  function timeBatch() {
+    busy = true;
+    const t0 = performance.now(), first = ++batches <= 2;
+    const end = () => {
+      busy = false;
+      batchMs = performance.now() - t0;
+      spf = pace(pacer, batchMs, first || wasHidden || document.hidden);
+      wasHidden = document.hidden;
+    };
+    gpuDone(renderer).then(end, end);
   }
 
   function measure(now) {
@@ -269,13 +315,20 @@ async function main() {
     if (result && result.gen === gen && result.spp === ref.samples && (!withZone || result.z) && (!spec() || result.l)) return;
     measuring = true; lastMeasure = now;
     const g = gen, spp = ref.samples;
+    // every technique in turn in the same target, the one on screen last so that it stays there
+    const order = [...TECHNIQUES.filter((t) => t !== st.tech), st.tech];
+    const m = {}, z = {}, reads = [];
+    for (const t of order) {
+      tech.render(t);
+      reads.push(cmp.measure(ref.target, tech.rt).then((x) => { m[t] = x; }));
+      if (withZone) reads.push(cmp.measureZone(ref.target, tech.rt).then((x) => { z[t] = x; }));
+    }
     Promise.all([
-      cmp.measure(ref.target, tech.rt),
-      withZone ? cmp.measureZone(ref.target, tech.rt) : null,
+      Promise.all(reads),
       spec() && refNoVis.samples >= MEASURE_FROM ? cmp.measure(refNoVis.target, ltcOnly.rt) : null,
-    ]).then(([m, z, l]) => {
+    ]).then(([, l]) => {
       measuring = false;
-      if (g === gen) { result = { m, z, l, spp, gen: g }; texts(); }
+      if (g === gen) { result = { m, z: withZone ? z : null, l, spp, gen: g }; texts(); }
       kick();
     }, () => { measuring = false; kick(); });
   }
@@ -284,17 +337,30 @@ async function main() {
   function texts() {
     const r = result && result.gen === gen ? result : null;
     const max = maxSpp();
-    $('mean').textContent = r ? pct1(r.m.mean) : `measuring… (${Math.min(ref.samples, MEASURE_FROM)} of ${MEASURE_FROM} samples)`;
+    const e = errors();
+    $('mean').textContent = e ? pct1(e.mean[st.tech]) : `measuring… (${Math.min(ref.samples, MEASURE_FROM)} of ${MEASURE_FROM} samples)`;
     const zl = $('zone-line');
     zl.hidden = !zoneWanted();
-    if (zoneWanted()) zl.textContent = `In the column's shadow alone: mean error ${r && r.z ? pct1(r.z.mean) : 'measuring…'}`;
-    $('worst').textContent = r ? `Worst pixel: ${(100 * r.m.worst).toFixed(0)}\u00a0% of the brightest reference pixel.` : 'Worst pixel: measuring…';
+    if (zoneWanted()) zl.textContent = `In the column's shadow alone: mean error ${e?.zone ? pct1(e.zone[st.tech]) : 'measuring…'}`;
+    const top = e ? Math.max(...TECHNIQUES.map((t) => e.mean[t])) : 1;
+    for (const t of TECHNIQUES) {
+      const w = rows[t];
+      w.tr.classList.toggle('current', t === st.tech);
+      if (t === st.tech) w.tr.setAttribute('aria-current', 'true'); else w.tr.removeAttribute('aria-current');
+      w.bar.style.width = e ? `${(100 * e.mean[t]) / top}%` : '0';
+      w.val.textContent = e ? pct1(e.mean[t]) : '…';
+      w.zone.textContent = e?.zone ? pct1(e.zone[t]) : '…';
+    }
+    $('errors').classList.toggle('with-zone', zoneWanted());
+    $('errors-source').textContent = e?.live ? `Measured on this device, ${r.spp} samples per pixel.`
+      : `${e ? `Computed in advance, ${TOUR_SAMPLES} samples per pixel. ` : ''}Measuring on this device: ${Math.min(ref.samples, MEASURE_FROM)} of ${MEASURE_FROM} samples.`;
+    $('worst').textContent = r ? `Worst pixel: ${(100 * r.m[st.tech].worst).toFixed(0)}\u00a0% of the brightest reference pixel.` : 'Worst pixel: measuring…';
     const ll = $('ltc-line');
     ll.hidden = !spec();
     if (spec()) ll.textContent = `Part of the mean error that does not come from shadows (LTC specular approximation, measured without shadows): ${r && r.l ? pct1(r.l.mean) : 'measuring…'}`;
     const running = scheduled;
     $('status').textContent = `${backend} · three.js r${revision} · GPU: ${adapter || 'not reported'} · reference ${ref.samples} of ${max} samples per pixel · ` +
-      `${spf} samples per frame · ${running ? `${fps.toFixed(0)} frames/s` : 'idle, rendering stopped'} · ${frames} frames drawn`;
+      `${spf} samples per batch · ${running ? `${batchMs.toFixed(0)} ms for the last batch` : 'idle, rendering stopped'} · ${images} images shown`;
   }
 
   selectCase(TOUR.find((t) => t.key === 'medium'));

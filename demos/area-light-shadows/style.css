@@ -49,6 +49,21 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
   background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 .cases button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 
+/* error of every technique: one bar each, the technique on screen in the accent colour */
+.errors-box { margin-top: 8px; padding: 6px 12px 8px; background: var(--panel); border-radius: 6px; }
+.errors { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.errors caption { text-align: left; color: var(--dim); font-size: 0.85rem; padding-bottom: 2px; }
+.errors th, .errors td { padding: 3px 0; text-align: left; font-weight: 400; white-space: nowrap; }
+.errors thead th { color: var(--dim); font-size: 0.8rem; }
+.errors .bar { width: 100%; padding: 3px 12px; }
+.errors .bar span { display: block; height: 12px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--line); }
+.errors .val, .errors thead th:nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.errors .zone-col { display: none; padding-left: 16px; }
+.errors.with-zone .zone-col { display: table-cell; }
+.errors .current th, .errors .current .val { font-weight: 700; }
+.errors .current .bar span { background: var(--accent); }
+.errors-box .small { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+
 /* segmented controls */
 .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; margin-top: 6px; }
 fieldset.seg { border: 0; padding: 0; margin: 0; }
@@ -93,6 +108,9 @@ footer { color: var(--dim); font-size: 0.88rem; padding-bottom: 24px; }
   body { font-size: 15px; }
   h1 { font-size: 1.2rem; }
   .cases { grid-template-columns: repeat(2, 1fr); }
+  .errors { font-size: 0.82rem; }
+  .errors .bar { padding: 3px 8px; }
+  .errors th { white-space: normal; }
   .tag { font-size: 0.75rem; top: 5px; }
   .tag-left { left: 5px; }
   .tag-right { right: 5px; }

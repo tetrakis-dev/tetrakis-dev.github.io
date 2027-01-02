@@ -63,6 +63,14 @@
 <section class="tour" aria-label="Cases">
   <div id="cases" class="cases"></div>
 </section>
+<section class="errors-box" aria-label="Error of every technique">
+  <table id="errors" class="errors">
+    <caption>Mean error of each technique in this situation (shorter is closer to the reference)</caption>
+    <thead><tr><th scope="col">Technique</th><td></td><th scope="col">Whole image</th><th scope="col" class="zone-col">Column's shadow</th></tr></thead>
+    <tbody id="errors-body"></tbody>
+  </table>
+  <p id="errors-source" class="small"></p>
+</section>
 <p id="hint" class="hint">Drag across the image, or focus it and use the arrow keys, to move the curtain.</p>
 <p class="promo">Working in Unity? See <a href="https://tetrakis.dev/area-lights.html">Tetrakis Area Lights for Unity</a> (this page is a separate web demo, not a render of it).</p>
 
@@ -108,7 +116,7 @@
     <p id="worst">Worst pixel: measuring…</p>
     <p class="small">In the four cases the worst pixel lies on the floor where it meets an object (the box, the sphere or the column): the shadow changes fastest at these contacts, and that is where each technique misses most.</p>
     <p id="ltc-line" hidden></p>
-    <p class="small">The mean error is the sum of |technique − reference| over every surface pixel, divided by the sum of the reference; the light and the background are left out. The worst pixel is the largest |technique − reference|, as a share of the brightest reference pixel. Both are measured in linear radiance, without tone mapping. With few samples the noise of the reference inflates the error, so the page waits for 4096 samples per pixel before it shows a number, with one decimal.</p>
+    <p class="small">The mean error is the sum of |technique − reference| over every surface pixel, divided by the sum of the reference; the light and the background are left out. The worst pixel is the largest |technique − reference|, as a share of the brightest reference pixel. Both are measured in linear radiance, without tone mapping. With few samples the noise of the reference inflates the error, so the page waits for 4096 samples per pixel before it shows a number measured on your device, with one decimal. Until then, the four cases show errors computed in advance with the same code at 65536 samples per pixel; they are replaced as soon as yours are ready.</p>
 
     <h2>Method</h2>
     <p class="small">Both sides of the curtain share the same scene, camera, material and light power. The reference sends a shadow ray to a random point of the light for every sample and averages them, image after image. The techniques light the scene with linearly transformed cosines (LTC), without shadow, then multiply by a visibility read from one shadow map: a 2048 × 2048 distance map seen from the light's centre. Hard shadow: one read. Fixed blur (PCF): 32 reads over a fixed radius of <span id="pcf-rad"></span> rad. Variable penumbra (PCSS): a search for blockers over 16 reads, then 32 reads over a radius set by the averaged blocker distance (Fernando 2005), capped at <span id="pcss-cap"></span> rad. The shadow settings are the same in every case.</p>
